@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Analysis - Video Stream</title>
+    <link rel="stylesheet" href="/step_1/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Restaurant Analysis</h1>
+            <div class="badge">Live Stream</div>
+        </header>
+
+        <div class="card video-card">
+            <div class="video-wrapper">
+                <img src="/video" alt="Live CCTV Feed" id="video-stream">
+            </div>
+            <div class="video-info">
+                <span><strong>File:</strong> {{video}}</span>
+                <span><strong>Stream URL:</strong> {{address}}/video</span>
+            </div>
+        </div>
+    </div>
+    <script src="/step_1/app.js"></script>
+</body>
+</html>
+
