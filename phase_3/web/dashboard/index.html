@@ -1,318 +1,525 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TablePulse — Dining Room Perception & Analytics</title>
-    <link rel="stylesheet" href="/dashboard/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SeatPulse — Real-Time AI Table Intelligence</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+  /** @type {import('tailwindcss').Config} */
+  globalThis.tailwind = globalThis.tailwind || {};
+  globalThis.tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg: '#F8FAFC',
+          surface: '#FFFFFF',
+          primary: '#4338CA',
+          'primary-hover': '#3730A3',
+          'primary-light': '#EEF2FF',
+          'primary-dark': '#312E81',
+          text: '#0F172A',
+          muted: '#64748B',
+          border: '#E2E8F0',
+          free: '#16A34A',
+          'free-bg': '#DCFCE7',
+          'free-text': '#15803D',
+          'free-border': '#BBF7D0',
+          occupied: '#DC2626',
+          'occupied-bg': '#FEE2E2',
+          'occupied-text': '#B91C1C',
+          'occupied-border': '#FECACA',
+        },
+        borderRadius: {
+          sm: '4px',
+          DEFAULT: '8px',
+          md: '12px',
+          lg: '16px',
+          full: '9999px',
+        },
+        fontFamily: {
+          display: ['"Jost"', 'sans-serif'],
+          headline: ['"Jost"', 'sans-serif'],
+          title: ['"Instrument Sans"', 'sans-serif'],
+          body: ['"Instrument Sans"', 'sans-serif'],
+          label: ['"Instrument Sans"', 'sans-serif'],
+          mono: ['"Spline Sans Mono"', 'monospace'],
+        },
+        boxShadow: {
+          card: '0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04)',
+        }
+      },
+    },
+  };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Jost:wght@500;600;700&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .view-panel { transition: opacity 0.15s ease-out; }
+  </style>
 </head>
-<body>
-    <div class="app-card">
-        <!-- Top Nav Bar with Tabs -->
-        <header class="top-nav">
-            <div class="brand-group">
-                <div class="camera-icon-box">📹</div>
-                <span class="brand-title">TablePulse</span>
-                <span class="live-dot-tag">• Live <span id="fps-badge">20</span>fps</span>
-            </div>
-
-            <!-- Center Navigation Tabs -->
-            <nav class="nav-tabs">
-                <button class="nav-tab active" data-tab="live">Live Floor</button>
-                <button class="nav-tab" data-tab="history">History</button>
-                <button class="nav-tab" data-tab="settings">Settings</button>
-            </nav>
-
-            <div class="running-timer">
-                <span class="timer-clock">⏱</span>
-                <span>Running: <strong id="uptime-clock">0s</strong></span>
-            </div>
-        </header>
-
-        <!-- ========================================== -->
-        <!-- TAB 1: LIVE FLOOR (Image 1)                -->
-        <!-- ========================================== -->
-        <div id="tab-live" class="tab-content active">
-            <div class="content-row">
-                <!-- Left: Video Feed -->
-                <div class="video-section">
-                    <div class="section-title">
-                        Dining Room Overview • <span id="video-filename" class="text-muted">Cctv-Resturant-Demo.mp4</span>
-                    </div>
-                    <div class="video-viewport">
-                        <img src="/video" alt="Dining Room Feed" id="video-stream">
-                    </div>
-                    <div class="video-footer">
-                        <span class="tag-ondevice">On-device AI</span>
-                        <span class="fs-icon">⛶</span>
-                    </div>
-                </div>
-
-                <!-- Right: Four Cards + Floor Plan -->
-                <div class="analytics-section">
-                    <!-- Four Cards -->
-                    <div class="kpi-grid">
-                        <div class="kpi-item">
-                            <div class="kpi-label">OCCUPIED TABLES</div>
-                            <div class="kpi-main">
-                                <span class="big-num" id="kpi-occ-tables">0</span>
-                                <span class="sub-unit">of <span id="kpi-total-tables">0</span> tables</span>
-                            </div>
-                            <div class="kpi-footnote" id="kpi-avail-tables">0 available for walk-ins</div>
-                        </div>
-
-                        <div class="kpi-item">
-                            <div class="kpi-label">GUESTS SEATED</div>
-                            <div class="kpi-main">
-                                <span class="big-num" id="kpi-guest-count">0</span>
-                                <span class="sub-unit">/ <span id="kpi-total-covers">0</span> covers</span>
-                            </div>
-                            <div class="kpi-footnote" id="kpi-dining-cap">0% dining capacity</div>
-                        </div>
-
-                        <div class="kpi-item">
-                            <div class="kpi-label">SEAT UTILIZATION</div>
-                            <div class="kpi-main">
-                                <span class="big-num gold-text" id="kpi-utilization">0%</span>
-                            </div>
-                            <div class="kpi-footnote" id="kpi-seats-free">0 seats free</div>
-                        </div>
-
-                        <div class="kpi-item">
-                            <div class="kpi-label">AVG SEATED TIME</div>
-                            <div class="kpi-main">
-                                <span class="big-num" id="kpi-avg-time">0</span>
-                                <span class="sub-unit">sec</span>
-                            </div>
-                            <div class="kpi-footnote" id="kpi-longest-table">Longest: --</div>
-                        </div>
-                    </div>
-
-                    <!-- Floor Plan -->
-                    <div class="floorplan-area">
-                        <div class="floorplan-header">
-                            <h2 class="serif-title">Floor Plan <small>(<span id="fp-table-count">6</span> tables)</small></h2>
-                            <div class="legend-bar">
-                                <span class="legend-item"><span class="legend-box free-box"></span> Free</span>
-                                <span class="legend-item"><span class="legend-box occ-box"></span> Occupied</span>
-                                <span class="legend-item"><span class="legend-pill seat-pill-legend"></span> Seat taken</span>
-                            </div>
-                        </div>
-                        <div class="tables-grid-wrapper">
-                            <div class="tables-grid" id="floorplan-tables"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<body class="bg-[#F8FAFC] text-[#0F172A] font-body antialiased min-h-screen">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- White Sidebar -->
+    <aside class="w-full lg:w-64 shrink-0 lg:min-h-screen bg-white border-b lg:border-b-0 lg:border-r border-[#E2E8F0] p-6 flex flex-col justify-between gap-6 shadow-card">
+      <div class="flex flex-col gap-6">
+        <!-- Brand Mark -->
+        <div class="flex items-center gap-3 px-1 py-1">
+          <div class="w-9 h-9 rounded-lg bg-[#4338CA] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="6" width="16" height="12" rx="2"></rect>
+              <path d="M8 12h2l1.5-3 2 6 1.5-3H17"></path>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline font-semibold text-lg text-[#0F172A] leading-tight tracking-tight">SeatPulse</span>
+            <span class="font-body text-xs text-[#64748B]">Every seat has a pulse.</span>
+          </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- TAB 2: HISTORY (Image 2 & 3)               -->
-        <!-- ========================================== -->
-        <div id="tab-history" class="tab-content">
-            <div class="history-page-header">
-                <h2 class="serif-title" style="font-size: 22px;">History</h2>
-                <span class="text-muted" style="font-size: 13px;" id="db-summary-badge">Saved in the database: 0 visits and 0 snapshots</span>
-            </div>
+        <!-- Primary Navigation (3 items) -->
+        <nav aria-label="Primary" class="flex flex-row lg:flex-col gap-1.5">
+          <button type="button" id="nav-btn-live" data-view="live" class="nav-link w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-[#EEF2FF] text-[#4338CA] font-medium text-sm transition-colors">
+            <span class="nav-icon material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">grid_view</span>
+            <span>Live Floor</span>
+          </button>
+          <button type="button" id="nav-btn-history" data-view="history" class="nav-link w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] font-medium text-sm transition-colors">
+            <span class="nav-icon material-symbols-outlined text-xl" aria-hidden="true">history</span>
+            <span>History</span>
+          </button>
+          <button type="button" id="nav-btn-settings" data-view="settings" class="nav-link w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] font-medium text-sm transition-colors">
+            <span class="nav-icon material-symbols-outlined text-xl" aria-hidden="true">tune</span>
+            <span>Settings</span>
+          </button>
+        </nav>
+      </div>
 
-            <div class="history-grid">
-                <!-- Left: Two Charts -->
-                <div class="history-charts-col">
-                    <!-- Chart 1: Guests Seated -->
-                    <div class="history-card">
-                        <div class="chart-header">
-                            <h3>Guests Seated</h3>
-                            <div class="time-filter-pills">
-                                <button class="pill active" data-time="5">5 min</button>
-                                <button class="pill" data-time="60">1 hour</button>
-                                <button class="pill" data-time="1440">24 hours</button>
-                                <button class="pill" data-time="10000">All</button>
-                            </div>
-                        </div>
-                        <div class="chart-wrapper">
-                            <canvas id="guestsChart"></canvas>
-                        </div>
-                    </div>
+      <!-- Clean Sidebar Footer -->
+      <div class="pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs font-mono text-[#64748B]">
+        <span>SeatPulse AI</span>
+        <span>v1.0</span>
+      </div>
+    </aside>
 
-                    <!-- Chart 2: Occupied Tables -->
-                    <div class="history-card" style="margin-top: 18px;">
-                        <div class="chart-header">
-                            <h3>Occupied Tables</h3>
-                            <span class="text-muted" style="font-size: 12px;" id="occ-time-label">Last 5 min</span>
-                        </div>
-                        <div class="chart-wrapper">
-                            <canvas id="tablesChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right: Two Tables -->
-                <div class="history-tables-col">
-                    <!-- Table 1: Tables Aggregated -->
-                    <div class="history-card">
-                        <div class="chart-header">
-                            <h3>Tables</h3>
-                            <span class="text-muted" style="font-size: 12px;">All saved visits</span>
-                        </div>
-                        <div class="table-wrap">
-                            <table class="history-table">
-                                <thead>
-                                    <tr>
-                                        <th>TABLE</th>
-                                        <th>VISITS</th>
-                                        <th>AVG TIME</th>
-                                        <th>LONGEST</th>
-                                        <th>AVG GUESTS</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tables-stats-tbody">
-                                    <tr><td colspan="5" class="empty-cell">No visit records yet.</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Table 2: Recent Visits -->
-                    <div class="history-card" style="margin-top: 18px;">
-                        <div class="chart-header">
-                            <h3>Recent Visits</h3>
-                            <span class="text-muted" style="font-size: 12px;">Newest first</span>
-                        </div>
-                        <div class="table-wrap">
-                            <table class="history-table">
-                                <thead>
-                                    <tr>
-                                        <th>ENDED</th>
-                                        <th>TABLE</th>
-                                        <th>GUESTS</th>
-                                        <th>SEATED FOR</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="recent-visits-tbody">
-                                    <tr><td colspan="4" class="empty-cell">Awaiting completed sessions...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <!-- Main Content Shell -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Header -->
+      <header class="h-16 px-8 border-b border-[#E2E8F0] bg-white flex items-center justify-between gap-4 shrink-0 shadow-card">
+        <div class="flex items-center gap-4">
+          <h1 id="header-title" class="font-headline font-semibold text-xl text-[#0F172A] tracking-tight">Live Floor</h1>
+          <span id="preview-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-md bg-[#F1F5F9] text-[#64748B] text-xs font-medium border border-[#E2E8F0]">
+            Design Preview · Sample Telemetry
+          </span>
         </div>
 
-        <!-- ========================================== -->
-        <!-- TAB 3: SETTINGS (Image 5 & 6)              -->
-        <!-- ========================================== -->
-        <div id="tab-settings" class="tab-content">
-            <div class="settings-page-header">
-                <h2 class="serif-title" style="font-size: 22px;">Settings</h2>
-                <span class="text-muted" style="font-size: 13px;">Changes apply to the live video as soon as you save</span>
+        <!-- Backend Readiness Indicator (GET /stats -> ready) -->
+        <div class="flex items-center gap-2">
+          <span id="ready-indicator" role="status" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
+            <span id="ready-dot" class="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true"></span>
+            <span class="text-xs font-semibold" id="ready-text">System Ready</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 p-8 flex flex-col gap-6">
+
+        <!-- ============================================================== -->
+        <!-- VIEW 1: LIVE FLOOR                                             -->
+        <!-- ============================================================== -->
+        <section id="view-live" class="view-panel flex flex-col gap-6">
+          <!-- A. KPI Cards (5 KPIs from GET /stats) -->
+          <div aria-label="Live occupancy metrics" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 items-stretch">
+            <!-- KPI 1: Occupied Tables -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-2 shadow-card">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Occupied Tables</h2>
+                <span class="material-symbols-outlined text-xl text-[#4338CA]" aria-hidden="true">table_restaurant</span>
+              </header>
+              <div class="flex items-baseline gap-1 my-1">
+                <span id="kpi-occupied-tables" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0 / 6</span>
+              </div>
+              <p class="text-xs text-[#64748B]">occupied_tables / total_tables</p>
+            </article>
+
+            <!-- KPI 2: Total Guests -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-2 shadow-card">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Total Guests</h2>
+                <span class="material-symbols-outlined text-xl text-[#4338CA]" aria-hidden="true">groups</span>
+              </header>
+              <div class="flex items-baseline gap-1.5 my-1">
+                <span id="kpi-guests" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0</span>
+                <span id="kpi-seats-cap" class="text-xs font-medium text-[#64748B] tabular-nums">/ 24 seats</span>
+              </div>
+              <p class="text-xs text-[#64748B]">Max capacity: 24 seats</p>
+            </article>
+
+            <!-- KPI 3: Seating Utilization -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-2 shadow-card">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Seating Utilization</h2>
+                <span class="material-symbols-outlined text-xl text-[#4338CA]" aria-hidden="true">pie_chart</span>
+              </header>
+              <div class="flex items-baseline gap-1 my-1">
+                <span id="kpi-utilization" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0.0%</span>
+              </div>
+              <p class="text-xs text-[#64748B]">(guests / seats) × 100</p>
+            </article>
+
+            <!-- KPI 4: Processing FPS -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-2 shadow-card">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Processing FPS</h2>
+                <span class="material-symbols-outlined text-xl text-[#4338CA]" aria-hidden="true">speed</span>
+              </header>
+              <div class="flex items-baseline gap-1.5 my-1">
+                <span id="kpi-fps" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0.0</span>
+                <span class="text-xs text-[#64748B]">fps</span>
+              </div>
+              <p class="text-xs text-[#64748B]">AI inference rate</p>
+            </article>
+
+            <!-- KPI 5: Uptime -->
+            <article class="h-full col-span-2 md:col-span-1 rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-2 shadow-card">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Uptime</h2>
+                <span class="material-symbols-outlined text-xl text-[#4338CA]" aria-hidden="true">schedule</span>
+              </header>
+              <div class="flex items-baseline gap-1 my-1">
+                <span id="kpi-uptime" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">00m 00s</span>
+              </div>
+              <p class="text-xs text-[#64748B]">Active session duration</p>
+            </article>
+          </div>
+
+          <!-- Primary Floor Plan + Secondary CCTV Stream -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <!-- B. Restaurant Floor Plan (8 columns on xl) -->
+            <article class="xl:col-span-8 rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-5 shadow-card">
+              <header class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Restaurant Floor Plan</h2>
+                  <p class="text-xs text-[#64748B]">6 monitored tables · 4 seats per table · 24 total seats</p>
+                </div>
+
+                <!-- Legend: Free and Occupied -->
+                <div class="flex items-center gap-4 text-xs font-medium" aria-label="Table status legend">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]" aria-hidden="true"></span>
+                    <span class="text-[#0F172A]">Free</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]" aria-hidden="true"></span>
+                    <span class="text-[#0F172A]">Occupied</span>
+                  </div>
+                </div>
+              </header>
+
+              <!-- Floor Plan Grid (6 Tables) -->
+              <div id="floor-plan-grid" class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Tables rendered by JS -->
+              </div>
+            </article>
+
+            <!-- C. CCTV Live Stream (4 columns on xl) -->
+            <article class="xl:col-span-4 rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-5 shadow-card">
+              <header class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">CCTV Stream</h2>
+                  <p class="font-mono text-xs text-[#64748B]">GET /video · MJPEG</p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] font-mono text-xs">
+                  <span class="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true"></span>
+                  <span id="stream-fps-label">15.0 fps</span>
+                </span>
+              </header>
+
+              <!-- Live MJPEG Feed Container -->
+              <div class="relative rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#0F172A] aspect-video flex items-center justify-center shadow-inner">
+                <img id="cctv-stream" src="/video" alt="Live restaurant floor CCTV stream" class="w-full h-full object-cover">
+              </div>
+
+              <div class="flex items-center justify-between gap-3 pt-3 border-t border-[#E2E8F0] text-xs">
+                <span class="text-[#64748B]">Source</span>
+                <span id="stream-video-source" class="font-mono font-medium text-[#0F172A] truncate">Cctv-Resturant-Demo.mp4</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+
+        <!-- ============================================================== -->
+        <!-- VIEW 2: HISTORY                                                -->
+        <!-- ============================================================== -->
+        <section id="view-history" class="view-panel hidden flex flex-col gap-6">
+          <!-- Time Filters & Historical KPI Summary -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <!-- 4 selectable time filters -->
+            <div role="group" aria-label="History time range" class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-white border border-[#E2E8F0] shadow-card self-start">
+              <button type="button" data-minutes="5" class="filter-btn px-4 py-1.5 rounded-md text-xs font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors">5 min</button>
+              <button type="button" data-minutes="60" class="filter-btn px-4 py-1.5 rounded-md text-xs font-semibold bg-[#4338CA] text-white shadow-sm transition-colors">1 hour</button>
+              <button type="button" data-minutes="1440" class="filter-btn px-4 py-1.5 rounded-md text-xs font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors">24 hours</button>
+              <button type="button" data-minutes="10000" class="filter-btn px-4 py-1.5 rounded-md text-xs font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors">All</button>
             </div>
 
-            <form id="settings-form" class="settings-two-col">
-                <!-- Column 1: Video & Guest Count -->
-                <div class="settings-col">
-                    <div class="settings-card">
-                        <div class="sec-label">VIDEO</div>
-                        <div class="field-group">
-                            <label class="field-title">Video source</label>
-                            <select id="set-video-source" class="input-select">
-                                <option value="videos/Cctv-Resturant-Demo.mp4">Cctv-Resturant-Demo.mp4</option>
-                            </select>
-                            <div class="field-hint">Files in the videos folder. The video restarts when you change it.</div>
-                        </div>
+            <!-- Historical KPI Summary -->
+            <div class="grid grid-cols-2 gap-4 sm:w-96">
+              <article class="rounded-xl bg-white border border-[#E2E8F0] px-4 py-3.5 flex items-center justify-between gap-3 shadow-card">
+                <div class="flex flex-col">
+                  <span class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Total Visits</span>
+                  <span id="kpi-total-visits" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0</span>
+                </div>
+                <span class="material-symbols-outlined text-2xl text-[#4338CA]" aria-hidden="true">fact_check</span>
+              </article>
 
-                        <div class="field-group" style="margin-top: 18px;">
-                            <label class="field-title">Stream quality</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-stream-quality" min="30" max="95" value="80" class="input-box small-num">
-                                <span class="unit-tag">%</span>
-                            </div>
-                            <div class="field-hint">Lower is faster over Wi-Fi but blurrier. 30 to 95.</div>
-                        </div>
-                    </div>
+              <article class="rounded-xl bg-white border border-[#E2E8F0] px-4 py-3.5 flex items-center justify-between gap-3 shadow-card">
+                <div class="flex flex-col">
+                  <span class="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Total Snapshots</span>
+                  <span id="kpi-total-snapshots" class="font-headline font-semibold text-2xl text-[#0F172A] tabular-nums">0</span>
+                </div>
+                <span class="material-symbols-outlined text-2xl text-[#4338CA]" aria-hidden="true">timeline</span>
+              </article>
+            </div>
+          </div>
 
-                    <div class="settings-card" style="margin-top: 20px;">
-                        <div class="sec-label">GUEST COUNT</div>
-                        <div class="field-group">
-                            <label class="field-title">Time to accept a higher count</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-up-seconds" min="1" max="10" value="2" class="input-box small-num">
-                                <span class="unit-tag">sec</span>
-                            </div>
-                            <div class="field-hint">A higher count must be the most common one over this time.</div>
-                        </div>
+          <!-- Two 2D Line Charts -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <!-- Occupancy Trend Chart -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+              <header class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Occupied Tables Trend</h2>
+                  <p class="text-xs text-[#64748B]">Occupied tables count over time</p>
+                </div>
+                <span class="font-mono text-xs text-[#64748B] px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0]">Max: 6</span>
+              </header>
+              <div id="chart-occupied-container" class="w-full h-56 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-center">
+                <!-- SVG rendered by JS -->
+              </div>
+            </article>
 
-                        <div class="field-group" style="margin-top: 18px;">
-                            <label class="field-title">Time to accept a lower count</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-down-seconds" min="2" max="30" value="10" class="input-box small-num">
-                                <span class="unit-tag">sec</span>
-                            </div>
-                            <div class="field-hint">The old count must not be seen once in this time. Keep it long.</div>
-                        </div>
+            <!-- Guest Count Trend Chart -->
+            <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+              <header class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Guest Count Trend</h2>
+                  <p class="text-xs text-[#64748B]">Total seated guests over time</p>
+                </div>
+                <span class="font-mono text-xs text-[#64748B] px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0]">Max: 24</span>
+              </header>
+              <div id="chart-guests-container" class="w-full h-56 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-center">
+                <!-- SVG rendered by JS -->
+              </div>
+            </article>
+          </div>
 
-                        <div class="field-group" style="margin-top: 18px;">
-                            <label class="field-title">Seats per table</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-seats-per-table" min="1" max="12" value="4" class="input-box small-num">
-                                <span class="unit-tag">seats</span>
-                            </div>
-                            <div class="field-hint">Used for covers and seat utilization.</div>
-                        </div>
-                    </div>
+          <!-- Table Performance Summary & Recent Visits -->
+          <div class="flex flex-col gap-6">
+            <!-- Table Performance Summary -->
+            <article class="flex flex-col gap-3">
+              <header class="flex flex-col gap-0.5">
+                <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Table Performance Summary</h2>
+                <p class="text-xs text-[#64748B]">Aggregated metrics per dining table</p>
+              </header>
+
+              <div class="w-full overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white shadow-card">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider">Table</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Visits</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Avg Time</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Longest</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Avg Guests</th>
+                    </tr>
+                  </thead>
+                  <tbody id="table-stats-body" class="divide-y divide-[#E2E8F0]">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Recent Visits -->
+            <article class="flex flex-col gap-3">
+              <header class="flex flex-col gap-0.5">
+                <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Recent Visits</h2>
+                <p class="text-xs text-[#64748B]">Completed customer table sessions</p>
+              </header>
+
+              <div class="w-full overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white shadow-card">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider">Table</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider">Started</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider">Ended</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Duration</th>
+                      <th scope="col" class="px-5 py-3 font-semibold text-xs text-[#64748B] uppercase tracking-wider text-right">Guests</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-visits-body" class="divide-y divide-[#E2E8F0]">
+                    <!-- Populated by JS -->
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+
+        <!-- ============================================================== -->
+        <!-- VIEW 3: SETTINGS                                               -->
+        <!-- ============================================================== -->
+        <section id="view-settings" class="view-panel hidden flex flex-col gap-6">
+          <form id="settings-form" class="max-w-5xl flex flex-col gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+              <!-- Detection Settings -->
+              <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+                <header class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Detection Settings</h2>
+                  <p class="text-xs text-[#64748B]">Model inference confidence thresholds.</p>
+                </header>
+
+                <div class="flex flex-col gap-4">
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Detection Confidence (confidence)</span>
+                    <input id="confidence" name="confidence" type="number" step="0.05" min="0.05" max="1" value="0.20" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Pose Confidence (pose_confidence)</span>
+                    <input id="pose_confidence" name="pose_confidence" type="number" step="0.05" min="0.05" max="1" value="0.30" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+                </div>
+              </article>
+
+              <!-- Occupancy Timing Settings -->
+              <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+                <header class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Occupancy Timing Settings</h2>
+                  <p class="text-xs text-[#64748B]">Debounce durations for table state transitions.</p>
+                </header>
+
+                <div class="flex flex-col gap-4">
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Occupy Delay Seconds (occupy_seconds)</span>
+                    <input id="occupy_seconds" name="occupy_seconds" type="number" step="1" min="0" value="1" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Free Delay Seconds (free_seconds)</span>
+                    <input id="free_seconds" name="free_seconds" type="number" step="1" min="0" value="1" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+                </div>
+              </article>
+
+              <!-- Guest Count Smoothing -->
+              <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+                <header class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Guest Count Smoothing</h2>
+                  <p class="text-xs text-[#64748B]">Hysteresis windows for guest count stabilization.</p>
+                </header>
+
+                <div class="flex flex-col gap-4">
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Count Up Seconds (up_seconds)</span>
+                    <input id="up_seconds" name="up_seconds" type="number" step="1" min="0" value="2" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Count Down Seconds (down_seconds)</span>
+                    <input id="down_seconds" name="down_seconds" type="number" step="1" min="0" value="10" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+                </div>
+              </article>
+
+              <!-- Stream & Table Configuration -->
+              <article class="h-full rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+                <header class="flex flex-col gap-0.5">
+                  <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Stream &amp; Table Configuration</h2>
+                  <p class="text-xs text-[#64748B]">Video source, MJPEG quality, and seating capacity.</p>
+                </header>
+
+                <div class="flex flex-col gap-4">
+                  <div class="flex items-center justify-between gap-4 px-4 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <span class="text-xs font-semibold text-[#0F172A]">Seats per Table</span>
+                    <span id="seats_per_table_display" class="font-mono text-sm font-semibold text-[#0F172A] tabular-nums">4</span>
+                  </div>
+
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Stream Quality (stream_quality)</span>
+                    <input id="stream_quality" name="stream_quality" type="number" step="5" min="10" max="100" value="80" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                  </label>
+
+                  <label class="flex flex-col gap-1.5">
+                    <span class="text-xs font-semibold text-[#0F172A]">Video Source (video_source)</span>
+                    <select id="video_source" name="video_source" class="rounded-lg bg-white border border-[#E2E8F0] px-3.5 py-2 font-mono text-sm text-[#0F172A] focus:border-[#4338CA] focus:ring-1 focus:ring-[#4338CA]">
+                      <option value="videos/Cctv-Resturant-Demo.mp4">Cctv-Resturant-Demo.mp4</option>
+                    </select>
+                  </label>
+                </div>
+              </article>
+            </div>
+
+            <!-- Overlay Settings -->
+            <article class="rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col gap-4 shadow-card">
+              <header class="flex flex-col gap-0.5">
+                <h2 class="font-headline font-semibold text-lg text-[#0F172A]">Overlay Settings</h2>
+                <p class="text-xs text-[#64748B]">Control annotations drawn onto the /video MJPEG stream.</p>
+              </header>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Toggle: draw_tables -->
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="text-sm font-semibold text-[#0F172A]">Draw Tables (draw_tables)</span>
+                    <span id="toggle-desc-tables" class="text-xs text-[#64748B]">Render table boundaries on the live feed.</span>
+                  </div>
+                  <button id="toggle-draw-tables" type="button" role="switch" aria-checked="true" aria-describedby="toggle-desc-tables" class="switch-btn relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-[#4338CA] transition-colors">
+                    <span class="switch-thumb inline-block h-4 w-4 translate-x-6 rounded-full bg-white shadow-sm transition-transform"></span>
+                  </button>
                 </div>
 
-                <!-- Column 2: Table Occupancy & Detection -->
-                <div class="settings-col">
-                    <div class="settings-card">
-                        <div class="sec-label">TABLE OCCUPANCY</div>
-                        <div class="field-group">
-                            <label class="field-title">Time before a table counts as occupied</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-occupy-seconds" min="1" max="10" value="1" class="input-box small-num">
-                                <span class="unit-tag">sec</span>
-                            </div>
-                            <div class="field-hint">Stops a table switching to occupied for someone who only pauses there.</div>
-                        </div>
-
-                        <div class="field-group" style="margin-top: 18px;">
-                            <label class="field-title">Time before a table counts as free again</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-free-seconds" min="1" max="10" value="1" class="input-box small-num">
-                                <span class="unit-tag">sec</span>
-                            </div>
-                            <div class="field-hint">Stops a table flickering to free when a guest is missed for a moment.</div>
-                        </div>
-                    </div>
-
-                    <div class="settings-card" style="margin-top: 20px;">
-                        <div class="sec-label">DETECTION</div>
-                        <div class="field-group">
-                            <label class="field-title">People detection confidence</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-confidence" min="0.05" max="0.9" step="0.05" value="0.2" class="input-box small-num">
-                            </div>
-                            <div class="field-hint">Lower finds more partly hidden guests but risks false ones. 0.05 to 0.9.</div>
-                        </div>
-
-                        <div class="field-group" style="margin-top: 18px;">
-                            <label class="field-title">Standing check confidence</label>
-                            <div class="unit-input-row">
-                                <input type="number" id="set-pose-confidence" min="0.1" max="0.9" step="0.05" value="0.3" class="input-box small-num">
-                            </div>
-                            <div class="field-hint">How sure the pose model must be before it judges someone as standing.</div>
-                        </div>
-                    </div>
+                <!-- Toggle: draw_labels -->
+                <div class="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="text-sm font-semibold text-[#0F172A]">Draw Labels (draw_labels)</span>
+                    <span id="toggle-desc-labels" class="text-xs text-[#64748B]">Render table names &amp; guest counts on video.</span>
+                  </div>
+                  <button id="toggle-draw-labels" type="button" role="switch" aria-checked="true" aria-describedby="toggle-desc-labels" class="switch-btn relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-[#4338CA] transition-colors">
+                    <span class="switch-thumb inline-block h-4 w-4 translate-x-6 rounded-full bg-white shadow-sm transition-transform"></span>
+                  </button>
                 </div>
+              </div>
+            </article>
 
-                <!-- Bottom Button Bar -->
-                <div class="settings-actions-bar">
-                    <button type="submit" class="btn-save-primary">Save changes</button>
-                    <button type="button" id="btn-reset-defaults" class="btn-reset-secondary">Reset to defaults</button>
+            <!-- Save Settings -->
+            <footer class="rounded-xl bg-white border border-[#E2E8F0] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-card">
+              <div class="flex flex-col gap-1">
+                <div id="token-auth-row" class="hidden flex items-center gap-2">
+                  <label for="auth-token" class="text-xs font-semibold text-[#0F172A]">API Token</label>
+                  <input id="auth-token" type="password" placeholder="Optional token" class="rounded-lg bg-white border border-[#E2E8F0] px-3 py-1 font-mono text-xs text-[#0F172A]">
                 </div>
-            </form>
-        </div>
+                <p id="save-status" class="text-xs text-[#64748B]">
+                  Changes apply immediately to runtime settings via POST /settings.
+                </p>
+              </div>
+
+              <button id="save-settings-btn" type="submit" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#4338CA] text-white font-medium text-sm hover:bg-[#3730A3] active:scale-[0.99] transition-all shadow-sm shrink-0">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">save</span>
+                <span>Save Settings</span>
+              </button>
+            </footer>
+          </form>
+        </section>
+
+      </main>
     </div>
-    <script src="/dashboard/app.js"></script>
+  </div>
+
+  <script src="/dashboard/app.js"></script>
 </body>
 </html>
