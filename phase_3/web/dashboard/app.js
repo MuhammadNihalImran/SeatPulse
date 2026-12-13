@@ -253,6 +253,8 @@ function renderFloorPlan(rawTables) {
 
   grid.innerHTML = tablesList.slice(0, 6).map((t, idx) => {
     const isOccupied = Boolean(t.occupied);
+    const isCleaning = !isOccupied && Boolean(t.is_cleaning);
+    const cleaningSeconds = Number(t.cleaning_seconds || 0);
     const tableName = t.name || `Table ${idx + 1}`;
     const shapeStr = String(t.shape || '').toLowerCase();
     const isRound = shapeStr.includes('round') || shapeStr.includes('circle');
@@ -287,17 +289,29 @@ function renderFloorPlan(rawTables) {
     // Modern Light Theme classes
     const cardBorder = isOccupied
       ? 'border-[#FECACA] bg-white shadow-card'
-      : 'border-[#E2E8F0] bg-white shadow-card';
+      : isCleaning
+        ? 'border-[#FDE68A] bg-white shadow-card'
+        : 'border-[#E2E8F0] bg-white shadow-card';
 
     const statusBadgeClass = isOccupied
       ? 'bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]'
-      : 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]';
+      : isCleaning
+        ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]'
+        : 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]';
 
-    const statusDotClass = isOccupied ? 'bg-[#DC2626]' : 'bg-[#16A34A]';
+    const statusDotClass = isOccupied
+      ? 'bg-[#DC2626]'
+      : isCleaning
+        ? 'bg-[#D97706]'
+        : 'bg-[#16A34A]';
+
+    const statusLabel = isOccupied ? 'Occupied' : (isCleaning ? 'Cleaning' : 'Free');
 
     const tableSurfaceClass = isOccupied
       ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
-      : 'border-[#16A34A] bg-[#F0FDF4] text-[#166534]';
+      : isCleaning
+        ? 'border-[#D97706] bg-[#FFFBEB] text-[#B45309]'
+        : 'border-[#16A34A] bg-[#F0FDF4] text-[#166534]';
 
     const seatClass = (taken) => taken
       ? 'bg-[#DC2626] border-[#DC2626]'
@@ -309,7 +323,7 @@ function renderFloorPlan(rawTables) {
           <span class="font-semibold text-sm text-[#0F172A] whitespace-nowrap">${tableName}</span>
           <span class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${statusBadgeClass}">
             <span class="w-1.5 h-1.5 rounded-full ${statusDotClass}" aria-hidden="true"></span>
-            <span>${isOccupied ? 'Occupied' : 'Free'}</span>
+            <span>${statusLabel}</span>
           </span>
         </div>
 
@@ -334,7 +348,13 @@ function renderFloorPlan(rawTables) {
 
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0] text-xs">
           <span class="text-[#64748B]">${durationLabel}</span>
-          <span class="font-mono font-semibold text-[#0F172A] tabular-nums">${durationText}</span>
+          <div class="flex items-center gap-2">
+            ${!isOccupied && cleaningSeconds > 0
+              ? `<span class="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A] font-mono text-[11px] font-semibold tabular-nums">Cleaned: ${formatDuration(cleaningSeconds)}</span>`
+              : ''
+            }
+            <span class="font-mono font-semibold text-[#0F172A] tabular-nums">${durationText}</span>
+          </div>
         </div>
       </div>
     `;

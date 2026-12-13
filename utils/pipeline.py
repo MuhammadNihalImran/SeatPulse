@@ -7,6 +7,7 @@ import numpy as np
 from ultralytics import YOLO
 from utils.duplicates import remove_duplicates
 from utils.standing_filter import remove_standing
+from utils.cleaning import extract_standing_poses, TableCleaningTracker
 from utils.locked_count import update_locked_count
 from utils.seats import find_seats, steady_seats
 from utils.tables import draw_table_tops, people_at_table
@@ -63,6 +64,8 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
     if not cap.isOpened():
         raise RuntimeError(f"Could not open video file at '{video_path}'")
     fps = cap.get(cv2.CAP_PROP_FPS)
+    if fps <= 0 or np.isnan(fps):
+        fps = 30.0
     width = cap.get(cv2.CAP_PROP_FRAME_WIDTH)
     height = cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
     
@@ -84,6 +87,7 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
     locked_count = {name: 0 for name in tables}    # the guest count we show for every table
     occupied_since = {name: None for name in tables} # frame number at which every table became occupied
     free_since = {name: 0 for name in tables}        # frame number at which every table became free
+    cleaning_tracker = TableCleaningTracker(tables, table_tops)
     seat_scores = {name: [] for name in tables}      # one score per seat, for every table
     frame_number = 0
     
@@ -111,6 +115,9 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
             x1, y1, x2, y2 = map(int, box.xyxy[0])
             center = ((x1 + x2) // 2, (y1 + y2) // 2)
             centers.append(center)
+
+        # Track standing poses (hands, lean, hip position) for wiping/cleaning detection.
+        standing_poses = extract_standing_poses(pose_result)
             
         # Facts for the web page and the database.
         info = {
@@ -119,6 +126,9 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
                     "occupied": False,
                     "guests": 0,
                     "seconds_seated": 0,
+                    "seconds_free": 0,
+                    "cleaning_seconds": 0,
+                    "is_cleaning": False,
                     "shape": shapes[name],
                     "seats_taken": [],
                     "position": positions[name]
@@ -154,6 +164,7 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
             if present_frames[name] >= occupy_frames:
                 info["tables"][name]["occupied"] = True
                 info["tables"][name]["guests"] = locked_count[name]
+                cleaning_tracker.update(name, frame_number, fps, True, standing_poses)
                 color = (0, 0, 255) # OpenCV uses BGR: (Blue, Green, Red)
                 
                 # Remember when this visit started. We only set it once.
@@ -167,6 +178,12 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
                 if free_since[name] == 0:
                     free_since[name] = frame_number
                 info["tables"][name]["seconds_free"] = int((frame_number - free_since[name]) / fps)
+
+                is_cleaning_now, clean_secs = cleaning_tracker.update(
+                    name, frame_number, fps, False, standing_poses
+                )
+                info["tables"][name]["is_cleaning"] = is_cleaning_now
+                info["tables"][name]["cleaning_seconds"] = clean_secs
                 
             # Which seats are taken? The seat tracker resets itself when everyone leaves,
             # or the number of seats was changed in the settings.
@@ -190,10 +207,16 @@ def run_pipeline(video_path, settings=DEFAULT_SETTINGS):
         # and under it how long the table has been occupied.
         if settings.get("draw_labels", True):
             for name in tables:
+                x, y = map(int, table_centers[name])
                 if not info["tables"][name]["occupied"]:
+                    clean_secs = info["tables"][name]["cleaning_seconds"]
+                    if clean_secs > 0:
+                        clean_text = f"Cleaned: {clean_secs}s"
+                        (cw, ch), _ = cv2.getTextSize(clean_text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+                        cv2.putText(frame, clean_text, (x - cw // 2, y + ch // 2),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
                     continue
                     
-                x, y = map(int, table_centers[name])
                 text = str(info["tables"][name]["guests"])
                 seconds = info["tables"][name]["seconds_seated"]
                 time_text = f"{seconds // 60}:{seconds % 60:02d}"

@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 from utils.duplicates import remove_duplicates
-from utils.standing_filter import remove_standing, is_standing  # NEW: is_standing import kiya
+from utils.standing_filter import remove_standing
+from utils.cleaning import extract_standing_poses, TableCleaningTracker
 from utils.locked_count import update_locked_count
 from utils.tables import draw_table_tops, people_at_table
 
@@ -59,8 +60,9 @@ recent_counts = {name: deque([0] * down_frames, maxlen=down_frames) for name in 
 locked_count = {name: 0 for name in tables}
 occupied_since = {name: None for name in tables}
 
-# NEW: Har table ke liye waiter ki cleaning frames track karne ki dictionary
-cleaning_frames = {name: 0 for name in tables}
+# Har table ke liye active table-wiping (cleaning) tracker
+cleaning_tracker = TableCleaningTracker(tables, table_tops)
+cleaned_seconds = {name: 0 for name in tables}
 
 frame_number = 0
 
@@ -83,12 +85,8 @@ while True:
         x1, y1, x2, y2 = map(int, box.xyxy[0])
         sitting_centers.append(((x1 + x2) // 2, (y1 + y2) // 2))
 
-    # 2. NEW: Sirf Kharay hue log (Waiters) nikalna
-    standing_centers = []
-    for box, keypoints in zip(pose_result.boxes, pose_result.keypoints):
-        if is_standing(keypoints):  # Agar person khara hai toh wo waiter/staff hai
-            x1, y1, x2, y2 = map(int, box.xyxy[0])
-            standing_centers.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    # 2. Sirf Kharay hue logon ki pose (hands, lean, hip position) nikalna
+    standing_poses = extract_standing_poses(pose_result)
 
     colors = {}
     occupied_count = 0
@@ -119,7 +117,9 @@ while True:
                 occupied_since[name] = frame_number
             
             # Jab naye guests aa jayen, toh cleaning timer reset kar do
-            cleaning_frames[name] = 0
+            _, cleaned_seconds[name] = cleaning_tracker.update(
+                name, frame_number, fps, True, standing_poses
+            )
 
         # Table is FREE
         else:
@@ -127,10 +127,10 @@ while True:
             colors[name] = GREEN
             occupied_since[name] = None
             
-            # NEW: Agar table khaali hai, toh check karo kya Waiter (standing person) table ke andar hai?
-            waiters_at_table = len(people_at_table(points, standing_centers))
-            if waiters_at_table > 0:
-                cleaning_frames[name] += 1  # Cleaning time barhana shuru karo
+            # Sirf tab cleaning count barhao jab waiter table top par haath/kapra ragre
+            _, cleaned_seconds[name] = cleaning_tracker.update(
+                name, frame_number, fps, False, standing_poses
+            )
 
     frame = draw_table_tops(frame, table_tops, colors)
 
@@ -152,9 +152,9 @@ while True:
             cv2.putText(frame, time_text, (x - ti_w // 2, y + th // 2 + 20),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
         else:
-            # NEW: Display Cleaning Time (Jab table free ho)
-            if cleaning_frames[name] > 0:
-                clean_secs = int(cleaning_frames[name] / fps)
+            # Display Cleaning Time (Jab table free ho aur wiping detect hui ho)
+            clean_secs = cleaned_seconds[name]
+            if clean_secs > 0:
                 clean_text = f"Cleaned: {clean_secs}s"
                 (cw, ch), _ = cv2.getTextSize(clean_text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
                 cv2.putText(frame, clean_text, (x - cw // 2, y + ch // 2),
